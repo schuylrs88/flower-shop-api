@@ -1,6 +1,7 @@
 using FlowerShop.Api.Contracts;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public class EmployeesController(AppDbContext db) : ControllerBase
 {
     [HttpGet]

@@ -1,4 +1,5 @@
 using FlowerShop.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,6 +7,7 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public class ActionLogsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]

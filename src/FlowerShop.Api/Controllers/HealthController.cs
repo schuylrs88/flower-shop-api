@@ -1,10 +1,12 @@
 using FlowerShop.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[AllowAnonymous]
 public class HealthController(AppDbContext db) : ControllerBase
 {
     [HttpGet]

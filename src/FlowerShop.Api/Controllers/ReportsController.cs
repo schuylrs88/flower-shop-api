@@ -1,4 +1,5 @@
 using FlowerShop.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,9 +7,11 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ReportsController(AppDbContext db) : ControllerBase
 {
     [HttpGet("sales")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task<IActionResult> Sales(DateTime from, DateTime to)
     {
         if (from > to) return BadRequest("from > to");
@@ -29,6 +32,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("stock")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task<IActionResult> Stock([FromQuery] string? category)
     {
         var q = db.Products.AsQueryable();
@@ -54,6 +58,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("popular-products")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PopularProducts(DateTime from, DateTime to, int limit = 10)
     {
         if (from > to) return BadRequest("from > to");

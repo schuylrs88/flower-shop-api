@@ -1,6 +1,7 @@
 using FlowerShop.Api.Contracts;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,9 +9,11 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class BouquetsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<IEnumerable<BouquetResponse>>> GetAll(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
@@ -29,6 +32,7 @@ public class BouquetsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<BouquetResponse>> GetById(int id)
     {
         var b = await db.Bouquets.FindAsync(id);
@@ -38,6 +42,7 @@ public class BouquetsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<BouquetResponse>> Create(CreateBouquetRequest req)
     {
         var entity = new Bouquet
@@ -56,6 +61,7 @@ public class BouquetsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<BouquetResponse>> Update(int id, UpdateBouquetRequest req)
     {
         var entity = await db.Bouquets.FindAsync(id);
@@ -71,6 +77,7 @@ public class BouquetsController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id)
     {
         var entity = await db.Bouquets.FindAsync(id);

@@ -1,6 +1,7 @@
 using FlowerShop.Api.Contracts;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class OrdersController(AppDbContext db) : ControllerBase
 {
     private static OrderResponse MapOrder(Order o) => new(
@@ -16,6 +18,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
         o.Items.Select(i => new OrderItemResponse(i.Id, i.BouquetId, i.ProductId, i.Quantity, i.UnitPrice)).ToList());
 
     [HttpGet]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<IEnumerable<OrderResponse>>> GetAll(
         [FromQuery] string? status,
         [FromQuery] DateTime? from,
@@ -40,6 +43,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<OrderResponse>> GetById(int id)
     {
         var o = await db.Orders.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id);
@@ -49,6 +53,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<OrderResponse>> Create(CreateOrderRequest req)
     {
         if (req.Items.Count == 0)
@@ -60,7 +65,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
         var order = new Order
         {
             ClientId = req.ClientId,
-            EmployeeId = 1, // TODO: брать из JWT в Д4
+            EmployeeId = 1,
             OrderType = req.OrderType,
             Status = "new",
             DeliveryAddress = req.DeliveryAddress,
@@ -119,6 +124,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<OrderResponse>> Update(int id, UpdateOrderRequest req)
     {
         var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
@@ -133,6 +139,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id)
     {
         var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
@@ -147,6 +154,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/check-stock")]
+    [Authorize(Roles = "Manager")]
     public async Task<IActionResult> CheckStock(int id)
     {
         var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
@@ -173,6 +181,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/assign-florist")]
+    [Authorize(Roles = "Manager")]
     public async Task<IActionResult> AssignFlorist(int id, [FromBody] AssignEmployeeRequest req)
     {
         var order = await db.Orders.FindAsync(id);
@@ -189,6 +198,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/assemble")]
+    [Authorize(Roles = "Florist")]
     public async Task<IActionResult> Assemble(int id)
     {
         var order = await db.Orders.FindAsync(id);
@@ -201,6 +211,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/assign-courier")]
+    [Authorize(Roles = "Florist")]
     public async Task<IActionResult> AssignCourier(int id, [FromBody] AssignEmployeeRequest req)
     {
         var order = await db.Orders.FindAsync(id);
@@ -217,6 +228,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/complete")]
+    [Authorize(Roles = "Courier")]
     public async Task<IActionResult> Complete(int id)
     {
         var order = await db.Orders.FindAsync(id);

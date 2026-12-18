@@ -1,6 +1,7 @@
 using FlowerShop.Api.Contracts;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,9 +9,11 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ProductsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<IEnumerable<ProductResponse>>> GetAll(
         [FromQuery] string? search,
         [FromQuery] string? category,
@@ -18,7 +21,6 @@ public class ProductsController(AppDbContext db) : ControllerBase
         [FromQuery] int pageSize = 20)
     {
         var q = db.Products.AsQueryable();
-
         if (!string.IsNullOrWhiteSpace(search))
             q = q.Where(p => p.Name.Contains(search));
         if (!string.IsNullOrWhiteSpace(category))
@@ -33,6 +35,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<ProductResponse>> GetById(int id)
     {
         var p = await db.Products.FindAsync(id);
@@ -42,6 +45,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ProductResponse>> Create(CreateProductRequest req)
     {
         var entity = new Product
@@ -62,6 +66,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ProductResponse>> Update(int id, UpdateProductRequest req)
     {
         var entity = await db.Products.FindAsync(id);
@@ -75,11 +80,11 @@ public class ProductsController(AppDbContext db) : ControllerBase
         entity.ExpiryDate = req.ExpiryDate;
 
         await db.SaveChangesAsync();
-
         return Ok(new ProductResponse(entity.Id, entity.Name, entity.Category, entity.Price, entity.StockQty, entity.MinStock, entity.ExpiryDate));
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id)
     {
         var entity = await db.Products.FindAsync(id);

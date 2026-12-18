@@ -1,6 +1,7 @@
 using FlowerShop.Api.Contracts;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,9 +9,11 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ClientsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<IEnumerable<ClientResponse>>> GetAll(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
@@ -39,6 +42,7 @@ public class ClientsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<ClientResponse>> GetById(int id)
     {
         var c = await db.Clients.FindAsync(id);
@@ -51,6 +55,7 @@ public class ClientsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<ClientResponse>> Create(CreateClientRequest req)
     {
         var entity = new Client
@@ -79,6 +84,7 @@ public class ClientsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<ClientResponse>> Update(int id, UpdateClientRequest req)
     {
         var entity = await db.Clients.FindAsync(id);
@@ -103,6 +109,7 @@ public class ClientsController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id)
     {
         var entity = await db.Clients.FindAsync(id);
