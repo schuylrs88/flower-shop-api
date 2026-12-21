@@ -13,9 +13,15 @@ namespace FlowerShop.Api.Controllers;
 public class OrdersController(AppDbContext db) : ControllerBase
 {
     private static OrderResponse MapOrder(Order o) => new(
-        o.Id, o.EmployeeId, o.ClientId, o.OrderType, o.Status,
+        o.Id, o.EmployeeId, o.ClientId, o.FloristId, o.CourierId, o.OrderType, o.Status,
         o.DeliveryAddress, o.TotalAmount, o.CreatedAt, o.CompletedAt,
         o.Items.Select(i => new OrderItemResponse(i.Id, i.BouquetId, i.ProductId, i.Quantity, i.UnitPrice)).ToList());
+
+    private int CurrentEmployeeId()
+    {
+        var claim = User.FindFirst("userId")?.Value;
+        return int.TryParse(claim, out var id) ? id : 0;
+    }
 
     [HttpGet]
     [Authorize(Roles = "Manager,Admin")]
@@ -48,7 +54,6 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var o = await db.Orders.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id);
         if (o is null) return NotFound();
-
         return Ok(MapOrder(o));
     }
 
@@ -62,65 +67,77 @@ public class OrdersController(AppDbContext db) : ControllerBase
         var client = await db.Clients.FindAsync(req.ClientId);
         if (client is null) return NotFound("Клиент не найден");
 
-        var order = new Order
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        try
         {
-            ClientId = req.ClientId,
-            EmployeeId = 1,
-            OrderType = req.OrderType,
-            Status = "new",
-            DeliveryAddress = req.DeliveryAddress,
-            CreatedAt = DateTime.Now,
-            TotalAmount = 0
-        };
-
-        decimal total = 0;
-
-        foreach (var item in req.Items)
-        {
-            decimal unitPrice = 0;
-
-            if (item.BouquetId.HasValue)
+            var order = new Order
             {
-                var bouquet = await db.Bouquets.FindAsync(item.BouquetId.Value);
-                if (bouquet is null) return BadRequest($"Букет {item.BouquetId} не найден");
-                unitPrice = bouquet.Price;
-                order.Items.Add(new OrderItem
+                ClientId = req.ClientId,
+                EmployeeId = CurrentEmployeeId(),
+                OrderType = req.OrderType,
+                Status = "new",
+                DeliveryAddress = req.DeliveryAddress,
+                CreatedAt = DateTime.Now,
+                TotalAmount = 0
+            };
+
+            decimal total = 0;
+
+            foreach (var item in req.Items)
+            {
+                if (item.Quantity <= 0)
+                    return BadRequest("Количество должно быть больше 0");
+
+                if (item.BouquetId.HasValue)
                 {
-                    BouquetId = item.BouquetId,
-                    Quantity = item.Quantity,
-                    UnitPrice = unitPrice
-                });
-            }
-            else if (item.ProductId.HasValue)
-            {
-                var product = await db.Products.FindAsync(item.ProductId.Value);
-                if (product is null) return BadRequest($"Товар {item.ProductId} не найден");
-                if (product.StockQty < item.Quantity)
-                    return Conflict($"Недостаточно товара {product.Name} на складе");
+                    var bouquet = await db.Bouquets.FindAsync(item.BouquetId.Value);
+                    if (bouquet is null) return BadRequest($"Букет {item.BouquetId} не найден");
 
-                unitPrice = product.Price;
-                product.StockQty -= item.Quantity;
-
-                order.Items.Add(new OrderItem
+                    var unitPrice = bouquet.Price;
+                    order.Items.Add(new OrderItem
+                    {
+                        BouquetId = item.BouquetId,
+                        Quantity = item.Quantity,
+                        UnitPrice = unitPrice
+                    });
+                    total += unitPrice * item.Quantity;
+                }
+                else if (item.ProductId.HasValue)
                 {
-                    ProductId = item.ProductId,
-                    Quantity = item.Quantity,
-                    UnitPrice = unitPrice
-                });
-            }
-            else
-            {
-                return BadRequest("В позиции должен быть указан BouquetId или ProductId");
+                    var product = await db.Products.FindAsync(item.ProductId.Value);
+                    if (product is null) return BadRequest($"Товар {item.ProductId} не найден");
+                    if (product.StockQty < item.Quantity)
+                        return Conflict($"Недостаточно товара {product.Name} на складе");
+
+                    product.StockQty -= item.Quantity;
+
+                    order.Items.Add(new OrderItem
+                    {
+                        ProductId = item.ProductId,
+                        Quantity = item.Quantity,
+                        UnitPrice = product.Price
+                    });
+                    total += product.Price * item.Quantity;
+                }
+                else
+                {
+                    return BadRequest("В позиции должен быть указан BouquetId или ProductId");
+                }
             }
 
-            total += unitPrice * item.Quantity;
+            order.TotalAmount = total;
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return CreatedAtAction(nameof(GetById), new { id = order.Id }, MapOrder(order));
         }
-
-        order.TotalAmount = total;
-        db.Orders.Add(order);
-        await db.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetById), new { id = order.Id }, MapOrder(order));
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     [HttpPut("{id:int}")]
@@ -148,9 +165,30 @@ public class OrdersController(AppDbContext db) : ControllerBase
         if (order.Status is "done" or "delivering")
             return Conflict("Нельзя удалить заказ в статусе done/delivering");
 
-        db.Orders.Remove(order);
-        await db.SaveChangesAsync();
-        return NoContent();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            foreach (var item in order.Items)
+            {
+                if (item.ProductId.HasValue)
+                {
+                    var product = await db.Products.FindAsync(item.ProductId.Value);
+                    if (product is not null)
+                        product.StockQty += item.Quantity;
+                }
+            }
+
+            db.Orders.Remove(order);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return NoContent();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     [HttpPost("{id:int}/check-stock")]
@@ -172,12 +210,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
             }
         }
 
-        return Ok(new
-        {
-            orderId = id,
-            available = missing.Count == 0,
-            missing
-        });
+        return Ok(new { orderId = id, available = missing.Count == 0, missing });
     }
 
     [HttpPost("{id:int}/assign-florist")]
@@ -192,9 +225,10 @@ public class OrdersController(AppDbContext db) : ControllerBase
             return BadRequest("Сотрудник не найден или не является флористом");
 
         order.Status = "assembling";
+        order.FloristId = req.EmployeeId;
         await db.SaveChangesAsync();
 
-        return Ok(new { orderId = id, status = order.Status, floristId = req.EmployeeId });
+        return Ok(new { orderId = id, status = order.Status, floristId = order.FloristId });
     }
 
     [HttpPost("{id:int}/assemble")]
@@ -222,9 +256,10 @@ public class OrdersController(AppDbContext db) : ControllerBase
             return BadRequest("Сотрудник не найден или не является курьером");
 
         order.Status = "delivering";
+        order.CourierId = req.EmployeeId;
         await db.SaveChangesAsync();
 
-        return Ok(new { orderId = id, status = order.Status, courierId = req.EmployeeId });
+        return Ok(new { orderId = id, status = order.Status, courierId = order.CourierId });
     }
 
     [HttpPost("{id:int}/complete")]

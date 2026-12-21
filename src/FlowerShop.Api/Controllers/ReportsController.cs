@@ -39,7 +39,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(category))
             q = q.Where(p => p.Category == category);
 
-        var data = await q.Select(p => new
+        var items = await q.Select(p => new
         {
             productId = p.Id,
             name = p.Name,
@@ -47,14 +47,15 @@ public class ReportsController(AppDbContext db) : ControllerBase
             minStock = p.MinStock
         }).ToListAsync();
 
-        var summary = new
-        {
-            items = data,
-            totalStock = data.Sum(x => x.stockQty),
-            minStock = data.Any() ? data.Min(x => x.stockQty) : 0
-        };
+        var totalStock = await q.SumAsync(p => p.StockQty);
+        var minStock = await q.AnyAsync() ? await q.MinAsync(p => p.StockQty) : 0;
 
-        return Ok(summary);
+        return Ok(new
+        {
+            items,
+            totalStock,
+            minStock
+        });
     }
 
     [HttpGet("popular-products")]

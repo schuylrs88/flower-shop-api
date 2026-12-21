@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FlowerShop.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,7 +27,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.FirstName).HasColumnName("first_name");
             e.Property(x => x.MiddleName).HasColumnName("middle_name");
             e.Property(x => x.Phone).HasColumnName("phone");
-            e.Property(x => x.Role).HasColumnName("role").HasConversion<string>();
+            e.Property(x => x.Role).HasColumnName("role");
             e.Property(x => x.Login).HasColumnName("login");
             e.Property(x => x.Password).HasColumnName("password");
             e.Property(x => x.FailedAttempts).HasColumnName("failed_attempts");
@@ -57,7 +58,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.Category).HasColumnName("category").HasConversion<string>();
+            e.Property(x => x.Category).HasColumnName("category");
             e.Property(x => x.Price).HasColumnName("price");
             e.Property(x => x.StockQty).HasColumnName("stock_qty");
             e.Property(x => x.MinStock).HasColumnName("min_stock");
@@ -72,7 +73,11 @@ public class AppDbContext : DbContext
             e.Property(x => x.Name).HasColumnName("name");
             e.Property(x => x.Price).HasColumnName("price");
             e.Property(x => x.Description).HasColumnName("description");
-            e.Property(x => x.Composition).HasColumnName("composition");
+            e.Property(x => x.Composition)
+                .HasColumnName("composition")
+                .HasConversion(
+                    v => v == null ? null : JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? null : JsonSerializer.Deserialize<List<CompositionItem>>(v, (JsonSerializerOptions?)null));
         });
 
         modelBuilder.Entity<Order>(e =>
@@ -82,8 +87,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.EmployeeId).HasColumnName("employee_id");
             e.Property(x => x.ClientId).HasColumnName("client_id");
-            e.Property(x => x.OrderType).HasColumnName("order_type").HasConversion<string>();
-            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>();
+            e.Property(x => x.FloristId).HasColumnName("florist_id");
+            e.Property(x => x.CourierId).HasColumnName("courier_id");
+            e.Property(x => x.OrderType).HasColumnName("order_type");
+            e.Property(x => x.Status).HasColumnName("status");
             e.Property(x => x.DeliveryAddress).HasColumnName("delivery_address");
             e.Property(x => x.TotalAmount).HasColumnName("total_amount");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");

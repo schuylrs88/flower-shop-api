@@ -58,6 +58,9 @@ public class ClientsController(AppDbContext db) : ControllerBase
     [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<ClientResponse>> Create(CreateClientRequest req)
     {
+        if (await db.Clients.AnyAsync(c => c.Phone == req.Phone))
+            return Conflict("Клиент с таким телефоном уже существует");
+
         var entity = new Client
         {
             LastName = req.LastName,

@@ -12,6 +12,10 @@ namespace FlowerShop.Api.Controllers;
 [Authorize]
 public class BouquetsController(AppDbContext db) : ControllerBase
 {
+    private static BouquetResponse Map(Bouquet b) => new(
+        b.Id, b.Name, b.Price, b.Description,
+        b.Composition?.Select(c => new CompositionItemDto(c.ProductId, c.Quantity)).ToList());
+
     [HttpGet]
     [Authorize(Roles = "Manager,Admin")]
     public async Task<ActionResult<IEnumerable<BouquetResponse>>> GetAll(
@@ -25,10 +29,9 @@ public class BouquetsController(AppDbContext db) : ControllerBase
 
         var items = await q.OrderBy(b => b.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(b => new BouquetResponse(b.Id, b.Name, b.Price, b.Description, b.Composition))
             .ToListAsync();
 
-        return Ok(items);
+        return Ok(items.Select(Map));
     }
 
     [HttpGet("{id:int}")]
@@ -37,8 +40,7 @@ public class BouquetsController(AppDbContext db) : ControllerBase
     {
         var b = await db.Bouquets.FindAsync(id);
         if (b is null) return NotFound();
-
-        return Ok(new BouquetResponse(b.Id, b.Name, b.Price, b.Description, b.Composition));
+        return Ok(Map(b));
     }
 
     [HttpPost]
@@ -50,14 +52,15 @@ public class BouquetsController(AppDbContext db) : ControllerBase
             Name = req.Name,
             Price = req.Price,
             Description = req.Description,
-            Composition = req.Composition
+            Composition = req.Composition?
+                .Select(c => new CompositionItem { ProductId = c.ProductId, Quantity = c.Quantity })
+                .ToList()
         };
 
         db.Bouquets.Add(entity);
         await db.SaveChangesAsync();
 
-        var response = new BouquetResponse(entity.Id, entity.Name, entity.Price, entity.Description, entity.Composition);
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, response);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, Map(entity));
     }
 
     [HttpPut("{id:int}")]
@@ -70,10 +73,12 @@ public class BouquetsController(AppDbContext db) : ControllerBase
         entity.Name = req.Name;
         entity.Price = req.Price;
         entity.Description = req.Description;
-        entity.Composition = req.Composition;
+        entity.Composition = req.Composition?
+            .Select(c => new CompositionItem { ProductId = c.ProductId, Quantity = c.Quantity })
+            .ToList();
 
         await db.SaveChangesAsync();
-        return Ok(new BouquetResponse(entity.Id, entity.Name, entity.Price, entity.Description, entity.Composition));
+        return Ok(Map(entity));
     }
 
     [HttpDelete("{id:int}")]
@@ -83,8 +88,8 @@ public class BouquetsController(AppDbContext db) : ControllerBase
         var entity = await db.Bouquets.FindAsync(id);
         if (entity is null) return NotFound();
 
-        var used = await db.OrderItems.AnyAsync(oi => oi.BouquetId == id);
-        if (used) return Conflict("Букет используется в заказах");
+        var usedInOrders = await db.OrderItems.AnyAsync(oi => oi.BouquetId == id);
+        if (usedInOrders) return Conflict("Букет используется в заказах");
 
         db.Bouquets.Remove(entity);
         await db.SaveChangesAsync();

@@ -2,8 +2,8 @@ namespace FlowerShop.Api.Contracts;
 
 public record OrderItemResponse(int Id, int? BouquetId, int? ProductId, int Quantity, decimal UnitPrice);
 
-public record OrderResponse(int Id, int EmployeeId, int ClientId, string OrderType, string Status,
-    string? DeliveryAddress, decimal TotalAmount, DateTime CreatedAt, DateTime? CompletedAt,
+public record OrderResponse(int Id, int EmployeeId, int ClientId, int? FloristId, int? CourierId,
+    string OrderType, string Status, string? DeliveryAddress, decimal TotalAmount, DateTime CreatedAt, DateTime? CompletedAt,
     List<OrderItemResponse> Items);
 
 public class CreateOrderItemRequest

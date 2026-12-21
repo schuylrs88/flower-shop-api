@@ -5,7 +5,9 @@ public class Order
     public int Id { get; set; }
     public int EmployeeId { get; set; }
     public int ClientId { get; set; }
-    public string OrderType { get; set; } = "pickup"; // delivery, pickup
+    public int? FloristId { get; set; }
+    public int? CourierId { get; set; }
+    public string OrderType { get; set; } = "pickup";
     public string Status { get; set; } = "new";
     public string? DeliveryAddress { get; set; }
     public decimal TotalAmount { get; set; }

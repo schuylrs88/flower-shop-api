@@ -60,6 +60,9 @@ public class EmployeesController(AppDbContext db) : ControllerBase
         if (await db.Employees.AnyAsync(x => x.Login == req.Login))
             return Conflict("Логин уже занят");
 
+        if (await db.Employees.AnyAsync(x => x.Phone == req.Phone))
+            return Conflict("Телефон уже занят");
+
         var entity = new Employee
         {
             LastName = req.LastName,
